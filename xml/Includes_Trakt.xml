@@ -442,10 +442,13 @@
 		</definition>
 	</include>
 	<include name="TraktSkeleton">
-		<!-- Placeholder cards shown while a row is loading (Trakt-style skeleton). -->
+		<!-- Placeholder cards shown while a row is loading or waiting for its loading wave
+		     (Trakt-style skeleton). Static on purpose: a pulsing skeleton redraws every row area on
+		     every frame exactly while the box is busiest (rows and artwork loading). -->
 		<param name="width">206</param>
 		<param name="height">309</param>
 		<param name="gap">24</param>
+		<param name="waiting">false</param>
 		<definition>
 			<control type="grouplist">
 				<left>12</left>
@@ -454,8 +457,8 @@
 				<height>$PARAM[height]</height>
 				<orientation>horizontal</orientation>
 				<itemgap>$PARAM[gap]</itemgap>
-				<visible>Container($PARAM[list_id]).IsUpdating + !Integer.IsGreater(Container($PARAM[list_id]).NumItems,0)</visible>
-				<animation effect="fade" start="40" end="100" time="900" pulse="true" condition="true">Conditional</animation>
+				<visible>!Integer.IsGreater(Container($PARAM[list_id]).NumItems,0) + [Container($PARAM[list_id]).IsUpdating | $PARAM[waiting]]</visible>
+				<animation effect="fade" start="100" end="70" time="0" condition="true">Conditional</animation>
 				<control type="image"><width>$PARAM[width]</width><height>$PARAM[height]</height><texture colordiffuse="surface" border="14">trakt/frames/rr12.png</texture></control>
 				<control type="image"><width>$PARAM[width]</width><height>$PARAM[height]</height><texture colordiffuse="surface" border="14">trakt/frames/rr12.png</texture></control>
 				<control type="image"><width>$PARAM[width]</width><height>$PARAM[height]</height><texture colordiffuse="surface" border="14">trakt/frames/rr12.png</texture></control>
@@ -1337,6 +1340,8 @@
 		<param name="pill_right">$INFO[ListItem.Premiered]</param>
 		<param name="pill_right_visible">false</param>
 		<param name="open_info">true</param>
+		<!-- Condition: the row waits for its loading wave (tools/build_home.py). -->
+		<param name="waiting">false</param>
 		<definition>
 			<control type="group" id="$PARAM[list_id]0">
 				<width>1780</width>
@@ -1351,6 +1356,7 @@
 				</include>
 				<include content="TraktSkeleton">
 					<param name="list_id">$PARAM[list_id]</param>
+					<param name="waiting">$PARAM[waiting]</param>
 				</include>
 			</control>
 			<control type="group" id="$PARAM[list_id]1">
@@ -1397,6 +1403,8 @@
 		<param name="pill_right">$INFO[ListItem.Premiered]</param>
 		<param name="pill_right_visible">false</param>
 		<param name="open_info">true</param>
+		<!-- Condition: the row waits for its loading wave (tools/build_home.py). -->
+		<param name="waiting">false</param>
 		<definition>
 			<control type="group" id="$PARAM[list_id]0">
 				<width>1780</width>
@@ -1410,6 +1418,7 @@
 				</include>
 				<include content="TraktSkeleton">
 					<param name="list_id">$PARAM[list_id]</param>
+					<param name="waiting">$PARAM[waiting]</param>
 					<param name="width">336</param>
 					<param name="height">189</param>
 				</include>

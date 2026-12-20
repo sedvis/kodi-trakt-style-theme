@@ -47,6 +47,82 @@ ICONS = {"Continue Watching": "trakt/icons/section.png"}
 
 MODE_EXP = {"media": "$EXP[home_mode_media]", "shows": "$EXP[home_mode_shows]", "movies": "$EXP[home_mode_movies]"}
 
+# Staggered loading. Every Elementum row is a separate plugin call, and each one starts its own
+# Python interpreter (Elementum does not reuse it), while Kodi runs at most three such jobs at once
+# and the artwork waits behind them. On a low-end box (Amlogic S905X4, 32-bit Kodi) a whole tab at
+# once kept the CPU busy for seconds and the first rows came up last. So the Elementum rows of a
+# tab load in waves: WAVE_SIZE rows right away, the next WAVE_SIZE WAVE_DELAY seconds later, and so
+# on. Library rows are cheap database queries and always load in the first wave.
+WAVE_SIZE = 3
+WAVE_DELAY = 2  # seconds between waves
+WAVE_PROP = "Window(home).Property(trakt_rows_wave)"
+
+# No Elementum rows during playback. Kodi marks every home row stale when playback starts and
+# stops (OnPlay / OnStop), and a stale row re-reads its content even with an empty path. Playback
+# started from Home therefore queued all seven Elementum calls in the frames before full-screen
+# video took over; on the box they ran during the first ~25 seconds of every video, next to the
+# torrent stream starting up. While media plays the Elementum rows have no content path, unless
+# Home itself was opened during playback (browsing with the video in the background) or the
+# playback is audio only. The test is Player.HasMedia: it is true from the moment the file opens,
+# before OnPlay; Player.HasVideo only turns true once the streams are open, which is too late.
+# Full-screen video clears the wave, so Home loads its rows again in waves the next time it opens.
+PLAYING_OK_PROP = "Window(home).Property(trakt_rows_during_playback)"
+ROWS_ACTIVE = f"[!Player.HasMedia | Player.HasAudio | !String.IsEmpty({PLAYING_OK_PROP})]"
+
+
+def row_waves(signed_in):
+    """list_id -> wave number (1 = load right away). Without Trakt sign-in the personal rows are
+    not loaded at all, so they do not count."""
+    waves, seen = {}, {}
+    for list_id, mode, kind, label, path, flags in ROWS:
+        if path.startswith(E) and (signed_in or "auth" not in flags):
+            n = seen.get(mode, 0)
+            seen[mode] = n + 1
+            waves[list_id] = 1 + n // WAVE_SIZE
+        else:
+            waves[list_id] = 1
+    return waves
+
+
+WAVES = row_waves(signed_in=True)
+WAVES_SIGNED_OUT = row_waves(signed_in=False)
+LAST_WAVE = max(WAVES.values())
+
+
+def wave_ready(list_id):
+    """Condition under which an Elementum row may load: its wave has started and no media plays
+    (see ROWS_ACTIVE). "" for library rows, which always load."""
+    def ready(wave):
+        return f"Integer.IsGreaterOrEqual({WAVE_PROP},{wave})"
+    list_id, mode, kind, label, path, flags = next(r for r in ROWS if r[0] == list_id)
+    if not path.startswith(E):
+        return ""
+    w_in = WAVES[list_id]
+    w_out = w_in if "auth" in flags else WAVES_SIGNED_OUT[list_id]  # personal rows: signed in only
+    if w_in == w_out:
+        wave = ready(w_in)
+    else:
+        wave = (f"[[$EXP[trakt_signed_in] + {ready(w_in)}] | "
+                f"[!$EXP[trakt_signed_in] + {ready(w_out)}]]")
+    return f"[$EXP[trakt_rows_active] + {wave}]"
+
+
+def wave_start_actions(condition=None):
+    """Start the waves: wave 1 now, the next ones by timer. trakt_rows_kick keeps the tab's rows
+    shown (and so processed) until the last wave has started: a hidden row never re-reads its
+    content path and would not notice that its wave began (see the Rows notes in
+    Includes_Trakt.xml). The timers are silent; re-arming a running one replaces it quietly."""
+    cond = f' condition="{condition}"' if condition else ""
+    actions = [f"SetProperty(trakt_rows_kick,1,home)"]
+    for wave in range(2, LAST_WAVE + 1):
+        secs = (wave - 1) * WAVE_DELAY
+        actions.append(f"AlarmClock(trakt_rows_wave{wave},SetProperty(trakt_rows_wave,{wave},home),00:{secs:02d},silent)")
+    kick_secs = (LAST_WAVE - 1) * WAVE_DELAY + 1
+    actions.append(f"AlarmClock(trakt_rows_kick,ClearProperty(trakt_rows_kick,home),00:{kick_secs:02d},silent)")
+    # Last, so that the conditions of the actions above still see the old value.
+    actions.append("SetProperty(trakt_rows_wave,1,home)")
+    return actions, cond
+
 
 def row_condition(mode, path, flags):
     cond = [MODE_EXP[mode]]
@@ -66,9 +142,12 @@ def row_path_variable(list_id, mode, kind, label, path, flags):
     not fetch an empty path, so only the rows of the active tab (and the personal rows only when
     Trakt is connected) call Elementum, instead of every row of every tab at once."""
     path_xml = path.replace("&", "&amp;")
+    cond = row_condition(mode, path, flags)
+    if wave_ready(list_id):
+        cond += " + " + wave_ready(list_id)
     return (
         f'\t<variable name="TraktRowPath_{list_id}">\n'
-        f'\t\t<value condition="{row_condition(mode, path, flags)}">{path_xml}</value>\n'
+        f'\t\t<value condition="{cond}">{path_xml}</value>\n'
         f"\t</variable>\n"
     )
 
@@ -84,6 +163,9 @@ def row_xml(list_id, mode, kind, label, path, flags):
         )
     if "play" in flags:
         extra += '\t\t\t\t\t\t<param name="open_info">false</param>\n'
+    if wave_ready(list_id):
+        # Until its wave starts the row shows the loading skeleton.
+        extra += f'\t\t\t\t\t\t<param name="waiting">!{wave_ready(list_id)}</param>\n'
     return (
         f'\t\t\t\t\t<include content="{inc}">\n'
         f'\t\t\t\t\t\t<param name="list_id">{list_id}</param>\n'
@@ -97,6 +179,8 @@ def row_xml(list_id, mode, kind, label, path, flags):
 
 def nav_tab(btn_id, left, mode, label, icon, onleft, onright):
     active = MODE_EXP[mode]
+    actions, cond = wave_start_actions(f"!{active}")
+    waves = "".join(f"\t\t\t\t\t<onclick{cond}>{a}</onclick>\n" for a in actions)
     return f"""			<control type="group">
 				<left>{left}</left>
 				<top>6</top>
@@ -112,10 +196,8 @@ def nav_tab(btn_id, left, mode, label, icon, onleft, onright):
 					<label></label>
 					<onclick>Skin.SetString(home_mode,{mode})</onclick>
 					<!-- Rows of the new tab are hidden and so never re-read their (now non-empty) content
-					     path; show them for a moment so they start loading (see the Rows notes in Includes_Trakt.xml). -->
-					<onclick>SetProperty(trakt_rows_kick,1,home)</onclick>
-					<onclick>AlarmClock(trakt_rows_kick,ClearProperty(trakt_rows_kick,home),00:01,silent)</onclick>
-					<onleft>{onleft}</onleft>
+					     path; keep them shown while their waves start (see the Rows notes in Includes_Trakt.xml). -->
+{waves}					<onleft>{onleft}</onleft>
 					<onright>{onright}</onright>
 					<onup>noop</onup>
 					<ondown>5000</ondown>
@@ -159,7 +241,12 @@ def nav_tab(btn_id, left, mode, label, icon, onleft, onright):
 
 
 def rail_item(btn_id, icon, label, onclick, current="false", up_id="noop", down_id="noop"):
-    clicks = "".join(f"\t\t\t\t\t<onclick>{c}</onclick>\n" for c in onclick)
+    """onclick: list of actions; an action is a string or a (condition, action) pair."""
+    def click(c):
+        if isinstance(c, tuple):
+            return f'\t\t\t\t\t<onclick condition="{c[0]}">{c[1]}</onclick>\n'
+        return f"\t\t\t\t\t<onclick>{c}</onclick>\n"
+    clicks = "".join(click(c) for c in onclick)
     return f"""				<control type="group">
 					<width>360</width>
 					<height>72</height>
@@ -219,6 +306,14 @@ def rail_item(btn_id, icon, label, onclick, current="false", up_id="noop", down_
 
 def build():
     rows = "".join(row_xml(*r) for r in ROWS)
+    # Home opens for the first time in a session, or again after full-screen video: start the
+    # waves. Kodi allocates the rows before it runs onload; the Elementum rows have an empty path
+    # then and load nothing until their wave starts. Opened during playback, Home may load its
+    # Elementum rows (ROWS_ACTIVE).
+    actions, cond = wave_start_actions(f"String.IsEmpty({WAVE_PROP})")
+    first_load = ('\t<onload condition="Player.HasMedia">'
+                  "SetProperty(trakt_rows_during_playback,1,home)</onload>\n")
+    first_load += "".join(f"\t<onload{cond}>{a}</onload>\n" for a in actions)
     rail = "".join([
         rail_item(9001, "search", "Search", ["ActivateWindow(1107)"], up_id="101", down_id="9002"),
         rail_item(9002, "home", "Home", ["SetFocus(5000)"], current="true", up_id="9001", down_id="9003"),
@@ -246,7 +341,8 @@ def build():
 	<onload condition="String.IsEqual(Window(home).Property(trakt_autostart),1) + String.IsEqual(Skin.String(startup_target),movies)">ActivateWindow(Videos,"plugin://plugin.video.elementum/movies/",return)</onload>
 	<onload condition="String.IsEqual(Window(home).Property(trakt_autostart),1) + String.IsEqual(Skin.String(startup_target),shows)">ActivateWindow(Videos,"plugin://plugin.video.elementum/shows/",return)</onload>
 	<onload>ClearProperty(trakt_autostart,home)</onload>
-	<onload condition="String.IsEmpty(Window(home).Property(trakt_wheel_synced))">RunScript(special://skin/scripts/home_wheel.py)</onload>
+	<!-- Home rows load in waves (tools/build_home.py, WAVE_SIZE). -->
+{first_load}	<onload condition="String.IsEmpty(Window(home).Property(trakt_wheel_synced))">RunScript(special://skin/scripts/home_wheel.py)</onload>
 	<!-- Show the skin version once after it changes (repository update or first install). -->
 	<onload condition="String.IsEmpty(Skin.String(seen_version))">Notification(Trakt Style,Version $INFO[System.AddonVersion(skin.traktstyle)] installed,6000,special://skin/resources/icon.png)</onload>
 	<onload condition="!String.IsEmpty(Skin.String(seen_version)) + !String.IsEqual(Skin.String(seen_version),System.AddonVersion(skin.traktstyle))">Notification(Trakt Style,Updated to version $INFO[System.AddonVersion(skin.traktstyle)],6000,special://skin/resources/icon.png)</onload>
@@ -449,10 +545,20 @@ def build():
     with open(os.path.join(SKIN, "xml", "Home.xml"), "w", encoding="utf-8", newline="\n") as f:
         f.write(xml)
     variables = "".join(row_path_variable(*r) for r in ROWS)
+    # Window-level include for VideoFullScreen.xml (see ROWS_ACTIVE).
+    pause = ["ClearProperty(trakt_rows_during_playback,home)"]
+    pause += [f"CancelAlarm(trakt_rows_wave{w},true)" for w in range(2, LAST_WAVE + 1)]
+    pause += ["ClearProperty(trakt_rows_wave,home)"]
+    pause_xml = "".join(f"\t\t<onload>{a}</onload>\n" for a in pause)
     with open(os.path.join(SKIN, "xml", "Includes_HomeRows.xml"), "w", encoding="utf-8", newline="\n") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n'
                 "<!-- GENERATED by tools/build_home.py - edit the generator, not this file. -->\n"
-                f"<includes>\n{variables}</includes>\n")
+                "<includes>\n"
+                "\t<!-- Elementum home rows load only while no media plays, or when Home was opened during playback. -->\n"
+                f'\t<expression name="trakt_rows_active">{ROWS_ACTIVE}</expression>\n'
+                "\t<!-- Full-screen video: stop the home rows until Home opens again (it then reloads them in waves). -->\n"
+                f'\t<include name="TraktRowsPause">\n{pause_xml}\t</include>\n'
+                f"{variables}</includes>\n")
     print("Home.xml written:", len(ROWS), "rows")
 
 

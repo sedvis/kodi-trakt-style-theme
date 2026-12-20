@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <window>
+	<!-- Trakt Style: no Elementum home rows during playback (Includes_HomeRows.xml, tools/build_home.py). -->
+	<include>TraktRowsPause</include>
 	<defaultcontrol></defaultcontrol>
 	<controls>
 		<control type="group" id="0">

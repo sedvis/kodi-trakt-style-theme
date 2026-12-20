@@ -15,4 +15,11 @@
         <reset>Player.Seeking | Player.Forwarding | Player.Rewinding | Player.HasPerformedSeek(1)</reset>
         <stop>Integer.IsGreaterOrEqual(Skin.TimerElapsedSecs(1109_topbaroverlay),5) | Player.Playing</stop>
     </timer>
+    <timer>
+        <name>trakt_rows_playback</name>
+        <description>Trakt Style: once playback ends, forget that Home was opened during playback, so the next playback started from Home again pauses the Elementum home rows (see ROWS_ACTIVE in tools/build_home.py)</description>
+        <start reset="true">Player.HasMedia</start>
+        <stop>!Player.HasMedia</stop>
+        <onstop>ClearProperty(trakt_rows_during_playback,home)</onstop>
+    </timer>
 </timers>
