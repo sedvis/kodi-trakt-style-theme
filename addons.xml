@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="skin.traktstyle" version="1.2.6" name="Trakt Style" provider-name="sedvis">
+<addon id="skin.traktstyle" version="1.2.7" name="Trakt Style" provider-name="sedvis">
 	<requires>
 		<import addon="xbmc.gui" version="5.17.0"/>
 	</requires>
