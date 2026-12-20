@@ -212,9 +212,26 @@ def radial_glow(w, h, cx, cy, radius, color, strength):
     return small.resize((w, h), Image.BICUBIC).filter(ImageFilter.GaussianBlur(6))
 
 
+def radial_glow_texture(w, h, cx, cy, radius, color, strength, scale):
+    """The same glow as radial_glow(w, h, ...), stored at 1/scale size. It is a smooth gradient, so
+    the GPU's bilinear upscaling draws it the same, while the texture is scale^2 times smaller
+    (decode time, GPU memory and bandwidth on low-end boxes)."""
+    tw, th = w // scale, h // scale
+    img = Image.new("RGBA", (tw, th), color + (0,))
+    px = img.load()
+    for y in range(th):
+        for x in range(tw):
+            dx, dy = ((x + 0.5) * scale - cx) / radius, ((y + 0.5) * scale - cy) / radius
+            d = math.sqrt(dx * dx + dy * dy)
+            a = max(0.0, 1.0 - d) ** 2 * strength
+            px[x, y] = color + (round(a * 255),)
+    return img
+
+
 def backgrounds():
     # White radial glow; the skin tints it with the theme's accent_deep colour over the flat ink fill.
-    out("gradients/glow-tl.png", radial_glow(1920, 1080, 200, 0, 1300, (255, 255, 255), 1.0))
+    # Stored at 320x180 and stretched by the skin (1920x1080 cost 8 MB of GPU memory per use).
+    out("gradients/glow-tl.png", radial_glow_texture(1920, 1080, 200, 0, 1300, (255, 255, 255), 1.0, 6))
 
 
 def badges(bold_ttf):
