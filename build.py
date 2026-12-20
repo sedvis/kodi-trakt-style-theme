@@ -26,6 +26,12 @@ SKIN_EXCLUDE = {".git", ".gitignore", ".gitattributes", "README.md", "build.py",
                 "repository", "dist", "docs", "tools", "__pycache__"}
 
 
+def write_text(path: Path, text: str):
+    """Path.write_text(newline=...) needs Python 3.10; this works on the macOS system Python too."""
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
 def addon_version(addon_xml: Path) -> str:
     text = addon_xml.read_text(encoding="utf-8")
     m = re.search(r'<addon\b[^>]*\bversion="([^"]+)"', text)
@@ -75,12 +81,12 @@ def main():
     addons_xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<addons>\n'
                   + addon_entry(ROOT / "addon.xml") + "\n"
                   + addon_entry(REPO_SRC / "addon.xml") + "\n</addons>\n")
-    (SITE / "addons.xml").write_text(addons_xml, encoding="utf-8", newline="\n")
+    write_text(SITE / "addons.xml", addons_xml)
     (SITE / "addons.xml.md5").write_text(
         hashlib.md5(addons_xml.encode("utf-8")).hexdigest(), encoding="utf-8")
 
     # Kodi browses an http:// source by reading the <a href> links of the page.
-    (SITE / "index.html").write_text(f"""<!doctype html>
+    write_text(SITE / "index.html", f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>Trakt Style for Kodi</title></head>
 <body style="font-family:sans-serif;background:#16141c;color:#eee;padding:24px">
 <h1>Trakt Style for Kodi</h1>
@@ -91,7 +97,7 @@ def main():
 </ul>
 <p><a href="https://github.com/sedvis/kodi-trakt-style-theme">github.com/sedvis/kodi-trakt-style-theme</a></p>
 </body></html>
-""", encoding="utf-8", newline="\n")
+""")
     (SITE / ".nojekyll").write_text("", encoding="utf-8")
 
     print(f"skin {skin_ver}: {skin_zip}")
