@@ -1,3 +1,10 @@
+[B]Trakt Style 1.2.7[/B]
+- Faster on low-end Android TV boxes: the Elementum rows of a home tab now load in waves of three (the next wave two seconds later) instead of all at once. The first rows appear sooner and the remote stays responsive while the rest load
+- Smoother video start: starting a video from the home screen no longer reloads all the Elementum home rows in the background during the first seconds of playback. The rows load again, in waves, when you return to the home screen
+- The loading placeholders no longer pulse, so the screen is not redrawn non-stop while rows load
+- The background glow texture is 36 times smaller (320x180 instead of 1920x1080), with the same look: less memory and faster drawing on every screen that uses it
+- Home: the Lists button in the left rail now opens your Trakt lists (before, it did nothing)
+
 [B]Trakt Style 1.2.6[/B]
 - Home: scrolling down (mouse wheel, touchpad or Down) stops at the last row instead of jumping back to the first one
 - A short notification shows the skin version the first time the home screen opens after an update
