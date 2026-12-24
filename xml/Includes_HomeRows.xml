@@ -3,33 +3,42 @@
 <includes>
 	<!-- Elementum home rows load only while no media plays, or when Home was opened during playback. -->
 	<expression name="trakt_rows_active">[!Player.HasMedia | Player.HasAudio | !String.IsEmpty(Window(home).Property(trakt_rows_during_playback))]</expression>
+	<expression name="trakt_rows_empty">[[$EXP[home_mode_media] + !Integer.IsGreater(Container(5101).NumItems,0) + !Integer.IsGreater(Container(5102).NumItems,0) + !Integer.IsGreater(Container(5103).NumItems,0) + !Integer.IsGreater(Container(5104).NumItems,0) + !Integer.IsGreater(Container(5105).NumItems,0) + !Integer.IsGreater(Container(5106).NumItems,0) + !Integer.IsGreater(Container(5107).NumItems,0)] | [$EXP[home_mode_shows] + !Integer.IsGreater(Container(5201).NumItems,0) + !Integer.IsGreater(Container(5202).NumItems,0) + !Integer.IsGreater(Container(5203).NumItems,0) + !Integer.IsGreater(Container(5204).NumItems,0) + !Integer.IsGreater(Container(5205).NumItems,0) + !Integer.IsGreater(Container(5206).NumItems,0) + !Integer.IsGreater(Container(5207).NumItems,0) + !Integer.IsGreater(Container(5208).NumItems,0)] | [$EXP[home_mode_movies] + !Integer.IsGreater(Container(5301).NumItems,0) + !Integer.IsGreater(Container(5302).NumItems,0) + !Integer.IsGreater(Container(5303).NumItems,0) + !Integer.IsGreater(Container(5304).NumItems,0) + !Integer.IsGreater(Container(5305).NumItems,0) + !Integer.IsGreater(Container(5306).NumItems,0) + !Integer.IsGreater(Container(5307).NumItems,0)]]</expression>
+	<expression name="trakt_rows_busy">[[$EXP[home_mode_media] + [[$EXP[trakt_signed_in] + Container(5101).IsUpdating] | [$EXP[trakt_signed_in] + Container(5102).IsUpdating] | [$EXP[trakt_signed_in] + Container(5103).IsUpdating] | [$EXP[trakt_signed_in] + Container(5104).IsUpdating] | [$EXP[trakt_signed_in] + Container(5105).IsUpdating] | Container(5106).IsUpdating | Container(5107).IsUpdating]] | [$EXP[home_mode_shows] + [[$EXP[trakt_signed_in] + Container(5201).IsUpdating] | [$EXP[trakt_signed_in] + Container(5202).IsUpdating] | Container(5203).IsUpdating | Container(5204).IsUpdating | Container(5205).IsUpdating | [$EXP[trakt_signed_in] + Container(5206).IsUpdating] | [$EXP[trakt_signed_in] + Container(5207).IsUpdating] | Container(5208).IsUpdating]] | [$EXP[home_mode_movies] + [Container(5301).IsUpdating | Container(5302).IsUpdating | Container(5303).IsUpdating | Container(5304).IsUpdating | [$EXP[trakt_signed_in] + Container(5305).IsUpdating] | [$EXP[trakt_signed_in] + Container(5306).IsUpdating] | Container(5307).IsUpdating]]]</expression>
+	<expression name="trakt_rows_first_empty">[[$EXP[home_mode_media] + [[$EXP[trakt_signed_in] + !Integer.IsGreater(Container(5101).NumItems,0) + !Integer.IsGreater(Container(5102).NumItems,0) + !Integer.IsGreater(Container(5103).NumItems,0)] | [!$EXP[trakt_signed_in] + !Integer.IsGreater(Container(5106).NumItems,0) + !Integer.IsGreater(Container(5107).NumItems,0)]]] | [$EXP[home_mode_shows] + [[$EXP[trakt_signed_in] + !Integer.IsGreater(Container(5201).NumItems,0) + !Integer.IsGreater(Container(5202).NumItems,0) + !Integer.IsGreater(Container(5203).NumItems,0)] | [!$EXP[trakt_signed_in] + !Integer.IsGreater(Container(5203).NumItems,0) + !Integer.IsGreater(Container(5204).NumItems,0) + !Integer.IsGreater(Container(5205).NumItems,0)]]] | [$EXP[home_mode_movies] + [[$EXP[trakt_signed_in] + !Integer.IsGreater(Container(5301).NumItems,0) + !Integer.IsGreater(Container(5302).NumItems,0) + !Integer.IsGreater(Container(5303).NumItems,0)] | [!$EXP[trakt_signed_in] + !Integer.IsGreater(Container(5301).NumItems,0) + !Integer.IsGreater(Container(5302).NumItems,0) + !Integer.IsGreater(Container(5303).NumItems,0)]]]]</expression>
+	<expression name="trakt_rows_failed">[Window.IsActive(home) + !System.HasActiveModalDialog + String.IsEmpty(Window(home).Property(trakt_rows_kick)) + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) + $EXP[elementum_on] + $EXP[trakt_rows_active] + $EXP[trakt_rows_first_empty] + !$EXP[trakt_rows_busy] + [$EXP[trakt_rows_empty] | String.IsEmpty(Window(home).Property(trakt_rows_retried))]]</expression>
 	<!-- Full-screen video: stop the home rows until Home opens again (it then reloads them in waves). -->
 	<include name="TraktRowsPause">
 		<onload>ClearProperty(trakt_rows_during_playback,home)</onload>
+		<onload>CancelAlarm(trakt_rows_wave1,true)</onload>
 		<onload>CancelAlarm(trakt_rows_wave2,true)</onload>
 		<onload>CancelAlarm(trakt_rows_wave3,true)</onload>
+		<onload>ClearProperty(trakt_rows_loaded_media,home)</onload>
+		<onload>ClearProperty(trakt_rows_loaded_shows,home)</onload>
+		<onload>ClearProperty(trakt_rows_loaded_movies,home)</onload>
+		<onload>ClearProperty(trakt_rows_waiting,home)</onload>
 		<onload>ClearProperty(trakt_rows_wave,home)</onload>
 	</include>
 	<variable name="TraktRowPath_5101">
-		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/shows/trakt/progress</value>
+		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]">plugin://plugin.video.elementum/shows/trakt/progress</value>
 	</variable>
 	<variable name="TraktRowPath_5102">
-		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/shows/trakt/calendars/shows</value>
+		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]">plugin://plugin.video.elementum/shows/trakt/calendars/shows</value>
 	</variable>
 	<variable name="TraktRowPath_5103">
-		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/movies/trakt/watchlist</value>
+		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]">plugin://plugin.video.elementum/movies/trakt/watchlist</value>
 	</variable>
 	<variable name="TraktRowPath_5104">
-		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]">plugin://plugin.video.elementum/shows/trakt/watchlist</value>
+		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]">plugin://plugin.video.elementum/shows/trakt/watchlist</value>
 	</variable>
 	<variable name="TraktRowPath_5105">
-		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]">plugin://plugin.video.elementum/movies/trakt/recommendations</value>
+		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]">plugin://plugin.video.elementum/movies/trakt/recommendations</value>
 	</variable>
 	<variable name="TraktRowPath_5106">
-		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]">plugin://plugin.video.elementum/movies/trakt/trending</value>
+		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]">plugin://plugin.video.elementum/movies/trakt/trending</value>
 	</variable>
 	<variable name="TraktRowPath_5107">
-		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]">plugin://plugin.video.elementum/shows/trakt/trending</value>
+		<value condition="$EXP[home_mode_media] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]">plugin://plugin.video.elementum/shows/trakt/trending</value>
 	</variable>
 	<variable name="TraktRowPath_5108">
 		<value condition="$EXP[home_mode_media] + Library.HasContent(movies) + !Skin.HasSetting(home_no_library)">special://skin/playlists/inprogress_movies.xsp</value>
@@ -38,52 +47,52 @@
 		<value condition="$EXP[home_mode_media] + Library.HasContent(tvshows) + !Skin.HasSetting(home_no_library)">videodb://recentlyaddedepisodes/</value>
 	</variable>
 	<variable name="TraktRowPath_5201">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/shows/trakt/progress</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/progress</value>
 	</variable>
 	<variable name="TraktRowPath_5202">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/shows/trakt/calendars/shows</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/calendars/shows</value>
 	</variable>
 	<variable name="TraktRowPath_5203">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/shows/trakt/trending</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/trending</value>
 	</variable>
 	<variable name="TraktRowPath_5204">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]">plugin://plugin.video.elementum/shows/trakt/popular</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/popular</value>
 	</variable>
 	<variable name="TraktRowPath_5205">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]">plugin://plugin.video.elementum/shows/trakt/anticipated</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/anticipated</value>
 	</variable>
 	<variable name="TraktRowPath_5206">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]">plugin://plugin.video.elementum/shows/trakt/recommendations</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/recommendations</value>
 	</variable>
 	<variable name="TraktRowPath_5207">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)]">plugin://plugin.video.elementum/shows/trakt/watchlist</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/watchlist</value>
 	</variable>
 	<variable name="TraktRowPath_5208">
-		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]]]">plugin://plugin.video.elementum/shows/trakt/calendars/allpremieres</value>
+		<value condition="$EXP[home_mode_shows] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]">plugin://plugin.video.elementum/shows/trakt/calendars/allpremieres</value>
 	</variable>
 	<variable name="TraktRowPath_5209">
 		<value condition="$EXP[home_mode_shows] + Library.HasContent(tvshows) + !Skin.HasSetting(home_no_library)">videodb://tvshows/titles/</value>
 	</variable>
 	<variable name="TraktRowPath_5301">
-		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/movies/trakt/trending</value>
+		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]">plugin://plugin.video.elementum/movies/trakt/trending</value>
 	</variable>
 	<variable name="TraktRowPath_5302">
-		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/movies/trakt/boxoffice</value>
+		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]">plugin://plugin.video.elementum/movies/trakt/boxoffice</value>
 	</variable>
 	<variable name="TraktRowPath_5303">
-		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]">plugin://plugin.video.elementum/movies/trakt/anticipated</value>
+		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]">plugin://plugin.video.elementum/movies/trakt/anticipated</value>
 	</variable>
 	<variable name="TraktRowPath_5304">
-		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]">plugin://plugin.video.elementum/movies/trakt/popular</value>
+		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]">plugin://plugin.video.elementum/movies/trakt/popular</value>
 	</variable>
 	<variable name="TraktRowPath_5305">
-		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]">plugin://plugin.video.elementum/movies/trakt/recommendations</value>
+		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]">plugin://plugin.video.elementum/movies/trakt/recommendations</value>
 	</variable>
 	<variable name="TraktRowPath_5306">
-		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]">plugin://plugin.video.elementum/movies/trakt/watchlist</value>
+		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + $EXP[trakt_signed_in] + [$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]">plugin://plugin.video.elementum/movies/trakt/watchlist</value>
 	</variable>
 	<variable name="TraktRowPath_5307">
-		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]]]">plugin://plugin.video.elementum/movies/top</value>
+		<value condition="$EXP[home_mode_movies] + $EXP[elementum_on] + [$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]">plugin://plugin.video.elementum/movies/top</value>
 	</variable>
 	<variable name="TraktRowPath_5308">
 		<value condition="$EXP[home_mode_movies] + Library.HasContent(movies) + !Skin.HasSetting(home_no_library)">videodb://movies/titles/</value>

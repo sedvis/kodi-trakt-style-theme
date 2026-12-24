@@ -2,8 +2,10 @@
 
 The home screen mirrors the Trakt web app: a Media / Shows / Movies switcher at the top, a floating
 icon rail on the left, and horizontal rows fed by Elementum's Trakt routes. Edit ROWS to change them.
+Also writes xml/Includes_HomeRows.xml and the generated timers in xml/Timers.xml.
 """
 import os
+import re
 
 SKIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 E = "plugin://plugin.video.elementum"
@@ -69,6 +71,30 @@ WAVE_PROP = "Window(home).Property(trakt_rows_wave)"
 PLAYING_OK_PROP = "Window(home).Property(trakt_rows_during_playback)"
 ROWS_ACTIVE = f"[!Player.HasMedia | Player.HasAudio | !String.IsEmpty({PLAYING_OK_PROP})]"
 
+# A tab that has loaded keeps its rows. Starting the waves empties the paths of the later waves for
+# a moment, and a changed path makes Kodi fetch the row again, so without this mark every switch
+# back to a tab would call Elementum for most of its rows. Set when leaving a loaded tab; cleared
+# by full-screen video and by a retry.
+def loaded_prop(mode):
+    return f"trakt_rows_loaded_{mode}"
+
+
+# Retry. Elementum answers late or not at all while it updates itself (it downloads its binaries
+# again, about a minute on the box). The rows' calls fail, Kodi does not repeat them, and an empty
+# row is hidden and never processed again, so Home stayed empty until Kodi was restarted. When the
+# first wave of the visible tab ends up without a single item, a skin timer waits RETRY_DELAY
+# seconds, empties the paths for a second (an unchanged path is not fetched again) and starts the
+# waves over. That repeats while the whole tab is empty. If later rows did load, the first wave is
+# tried again only once, because those rows can simply have nothing in them.
+RETRY_DELAY = 10
+RETRIED_PROP = "trakt_rows_retried"
+# Set once a tab came back completely empty: Home then shows the "Waiting for Elementum" card (5093)
+# above the rows until one of them loads. Without a focusable control in the rows list Kodi gives
+# the focus to nothing at all and the remote stops working, so while the tab is empty and the card
+# is not up yet the invisible button 5094 holds the focus.
+WAITING_PROP = "trakt_rows_waiting"
+ROWS_WAITING = f"$EXP[elementum_on] + $EXP[trakt_rows_active] + $EXP[trakt_rows_empty] + !String.IsEmpty(Window(home).Property({WAITING_PROP}))"
+
 
 def row_waves(signed_in):
     """list_id -> wave number (1 = load right away). Without Trakt sign-in the personal rows are
@@ -104,7 +130,132 @@ def wave_ready(list_id):
     else:
         wave = (f"[[$EXP[trakt_signed_in] + {ready(w_in)}] | "
                 f"[!$EXP[trakt_signed_in] + {ready(w_out)}]]")
-    return f"[$EXP[trakt_rows_active] + {wave}]"
+    loaded = f"!String.IsEmpty(Window(home).Property({loaded_prop(mode)}))"
+    return f"[$EXP[trakt_rows_active] + [{wave} | {loaded}]]"
+
+
+def row_expressions():
+    """Expressions about the visible tab's Elementum rows, for the retry (see RETRY_DELAY)."""
+    def has_items(list_id):
+        return f"Integer.IsGreater(Container({list_id}).NumItems,0)"
+    def none_filled(ids):
+        return " + ".join(f"!{has_items(i)}" for i in ids)
+    empty, busy, first = [], [], []
+    for mode, exp in MODE_EXP.items():
+        rows = [(r[0], r[5]) for r in ROWS if r[1] == mode and r[4].startswith(E)]
+        empty.append(f"[{exp} + {none_filled(i for i, _ in rows)}]")
+        # A personal row is not processed while signed out and could look busy forever.
+        updating = " | ".join(f"[$EXP[trakt_signed_in] + Container({i}).IsUpdating]" if "auth" in fl
+                              else f"Container({i}).IsUpdating" for i, fl in rows)
+        busy.append(f"[{exp} + [{updating}]]")
+        w_in = [i for i, _ in rows if WAVES[i] == 1]
+        w_out = [i for i, fl in rows if "auth" not in fl and WAVES_SIGNED_OUT[i] == 1]
+        first.append(f"[{exp} + [[$EXP[trakt_signed_in] + {none_filled(w_in)}] | "
+                     f"[!$EXP[trakt_signed_in] + {none_filled(w_out)}]]]")
+    failed = " + ".join([
+        "Window.IsActive(home)",
+        "!System.HasActiveModalDialog",  # with a dialog open, Container(id) looks inside the dialog
+        "String.IsEmpty(Window(home).Property(trakt_rows_kick))",
+        f"Integer.IsGreaterOrEqual({WAVE_PROP},{LAST_WAVE})",
+        "$EXP[elementum_on]",
+        "$EXP[trakt_rows_active]",
+        "$EXP[trakt_rows_first_empty]",
+        "!$EXP[trakt_rows_busy]",
+        f"[$EXP[trakt_rows_empty] | String.IsEmpty(Window(home).Property({RETRIED_PROP}))]",
+    ])
+    return {
+        "trakt_rows_active": ROWS_ACTIVE,
+        "trakt_rows_empty": f"[{' | '.join(empty)}]",
+        "trakt_rows_busy": f"[{' | '.join(busy)}]",
+        "trakt_rows_first_empty": f"[{' | '.join(first)}]",
+        "trakt_rows_failed": f"[{failed}]",
+    }
+
+
+def expand(cond, exps):
+    """Replace $EXP[name] by its text: Kodi does not resolve expressions in Timers.xml."""
+    while "$EXP[" in cond:
+        cond = re.sub(r"\$EXP\[(\w+)\]", lambda m: f"[{exps[m.group(1)]}]", cond)
+    return cond
+
+
+def retry_timer():
+    with open(os.path.join(SKIN, "xml", "Includes_Trakt.xml"), encoding="utf-8") as f:
+        exps = dict(re.findall(r'<expression name="(\w+)">(.*?)</expression>', f.read()))
+    exps.update(row_expressions())
+    failed = expand("$EXP[trakt_rows_failed]", exps)
+    empty = expand("$EXP[trakt_rows_empty]", exps)
+    actions = [(f"{failed} + {empty}", f"ClearProperty({RETRIED_PROP},home)"),
+               (f"{failed} + !{empty}", f"SetProperty({RETRIED_PROP},1,home)")]
+    restart = [f"ClearProperty({loaded_prop(m)},home)" for m in MODE_EXP]
+    restart += ["SetProperty(trakt_rows_kick,1,home)", "ClearProperty(trakt_rows_wave,home)"]
+    for wave in range(1, LAST_WAVE + 1):
+        secs = 1 + (wave - 1) * WAVE_DELAY
+        restart.append(f"AlarmClock(trakt_rows_wave{wave},SetProperty(trakt_rows_wave,{wave},home),00:{secs:02d},silent)")
+    restart.append(f"AlarmClock(trakt_rows_kick,ClearProperty(trakt_rows_kick,home),00:{2 + (LAST_WAVE - 1) * WAVE_DELAY:02d},silent)")
+    actions += [(failed, a) for a in restart]
+    onstop = "".join(f'        <onstop condition="{c}">{a}</onstop>\n' for c, a in actions)
+    return f"""    <timer>
+        <name>trakt_rows_retry</name>
+        <description>Trakt Style: load the Elementum home rows again when they came back empty (see RETRY_DELAY in tools/build_home.py)</description>
+        <start reset="true">{failed}</start>
+        <onstart condition="{empty}">SetProperty({WAITING_PROP},1,home)</onstart>
+        <stop>!{failed} | Integer.IsGreaterOrEqual(Skin.TimerElapsedSecs(trakt_rows_retry),{RETRY_DELAY})</stop>
+{onstop}    </timer>
+"""
+
+
+# Context menu entries that open a page. Elementum's entries "Open <show>", "Return to TV Shows" and
+# "Return to Movies" run Container.Update(url), which Kodi only carries out in a media window: chosen
+# on Home they did nothing. xml/DialogContextMenu.xml notes which button was pressed in MENU_PROP,
+# and once the menu has closed this timer opens the same page in the Videos window, so that Back
+# leads to Home again. It has to wait for the menu to close: until then ListItem does not resolve to
+# the focused item of the row. An add-on's own entries come first in the menu, in order, so button
+# 1001 + n is the item's contextmenuaction(n).
+MENU_PROP = "trakt_menu_button"
+MENU_BUTTON_START = 1001
+MENU_ENTRIES = 12
+MENU_PAGES = [  # (part of the entry's url, page to open)
+    ("/seasons", f"{E}/show/$INFO[ListItem.Property(showtmdbid)]/seasons"),
+    (f"{E}/shows/", f"{E}/shows/"),
+    (f"{E}/movies/", f"{E}/movies/"),
+]
+
+
+def menu_timer():
+    pressed = f"String.IsEmpty(Window(home).Property({MENU_PROP}))"
+    opens = ""
+    for part, page in MENU_PAGES:
+        entries = " | ".join(
+            f"[String.IsEqual(Window(home).Property({MENU_PROP}),{MENU_BUTTON_START + n}) + "
+            f"String.StartsWith(ListItem.Property(contextmenuaction({n})),Container.Update) + "
+            f"String.Contains(ListItem.Property(contextmenuaction({n})),{part})]"
+            for n in range(MENU_ENTRIES))
+        opens += (f'        <onstart condition="Window.IsActive(home) + [{entries}]">'
+                  f'ActivateWindow(Videos,"{page}",return)</onstart>\n')
+    return f"""    <timer>
+        <name>trakt_menu_page</name>
+        <description>Trakt Style: open the page of a context menu entry chosen on Home (see MENU_PAGES in tools/build_home.py)</description>
+        <start reset="true">!{pressed} + !Window.IsVisible(contextmenu) + !System.HasActiveModalDialog</start>
+        <stop>{pressed}</stop>
+        <onstart>ClearProperty({MENU_PROP},home)</onstart>
+{opens}    </timer>
+"""
+
+
+TIMER_BEGIN = "    <!-- BEGIN GENERATED by tools/build_home.py -->\n"
+TIMER_END = "    <!-- END GENERATED -->\n"
+
+
+def write_timers():
+    path = os.path.join(SKIN, "xml", "Timers.xml")
+    with open(path, encoding="utf-8") as f:
+        xml = f.read()
+    if TIMER_BEGIN in xml:
+        xml = xml[:xml.index(TIMER_BEGIN)] + xml[xml.index(TIMER_END) + len(TIMER_END):]
+    xml = xml.replace("</timers>", TIMER_BEGIN + retry_timer() + menu_timer() + TIMER_END + "</timers>")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(xml)
 
 
 def wave_start_actions(condition=None):
@@ -180,7 +331,11 @@ def row_xml(list_id, mode, kind, label, path, flags):
 def nav_tab(btn_id, left, mode, label, icon, onleft, onright):
     active = MODE_EXP[mode]
     actions, cond = wave_start_actions(f"!{active}")
-    waves = "".join(f"\t\t\t\t\t<onclick{cond}>{a}</onclick>\n" for a in actions)
+    waves = "".join(
+        f'\t\t\t\t\t<onclick condition="{exp} + Integer.IsGreaterOrEqual({WAVE_PROP},{LAST_WAVE}) + '
+        f'!$EXP[trakt_rows_empty]">SetProperty({loaded_prop(m)},1,home)</onclick>\n'
+        for m, exp in MODE_EXP.items() if m != mode)
+    waves += "".join(f"\t\t\t\t\t<onclick{cond}>{a}</onclick>\n" for a in [f"ClearProperty({WAITING_PROP},home)"] + actions)
     return f"""			<control type="group">
 				<left>{left}</left>
 				<top>6</top>
@@ -426,6 +581,26 @@ def build():
 				<param name="onclick">ActivateWindow(AddonBrowser)</param>
 				<param name="visible">!$EXP[elementum_on]</param>
 			</include>
+			<include content="TraktHomeNotice">
+				<param name="id">5093</param>
+				<param name="title">Waiting for Elementum</param>
+				<param name="text">Elementum hasn't answered yet. It may still be starting or updating. Your rows will appear here on their own once it is ready.</param>
+				<param name="button">Try again now</param>
+				<param name="onclick">Skin.TimerStop(trakt_rows_retry)</param>
+				<param name="visible">{ROWS_WAITING}</param>
+			</include>
+			<!-- Holds the focus while no row has loaded yet (see WAITING_PROP in tools/build_home.py). -->
+			<control type="button" id="5094">
+				<top>-6</top>
+				<width>1</width>
+				<height>0</height>
+				<label></label>
+				<texturefocus />
+				<texturenofocus />
+				<onleft>9000</onleft>
+				<onright>noop</onright>
+				<visible>$EXP[trakt_rows_empty] + ![{ROWS_WAITING}]</visible>
+			</control>
 {rows}		</control>
 
 		<!-- ================================================================ Top bar -->
@@ -547,7 +722,9 @@ def build():
     variables = "".join(row_path_variable(*r) for r in ROWS)
     # Window-level include for VideoFullScreen.xml (see ROWS_ACTIVE).
     pause = ["ClearProperty(trakt_rows_during_playback,home)"]
-    pause += [f"CancelAlarm(trakt_rows_wave{w},true)" for w in range(2, LAST_WAVE + 1)]
+    pause += [f"CancelAlarm(trakt_rows_wave{w},true)" for w in range(1, LAST_WAVE + 1)]
+    pause += [f"ClearProperty({loaded_prop(m)},home)" for m in MODE_EXP]
+    pause += [f"ClearProperty({WAITING_PROP},home)"]
     pause += ["ClearProperty(trakt_rows_wave,home)"]
     pause_xml = "".join(f"\t\t<onload>{a}</onload>\n" for a in pause)
     with open(os.path.join(SKIN, "xml", "Includes_HomeRows.xml"), "w", encoding="utf-8", newline="\n") as f:
@@ -555,10 +732,11 @@ def build():
                 "<!-- GENERATED by tools/build_home.py - edit the generator, not this file. -->\n"
                 "<includes>\n"
                 "\t<!-- Elementum home rows load only while no media plays, or when Home was opened during playback. -->\n"
-                f'\t<expression name="trakt_rows_active">{ROWS_ACTIVE}</expression>\n'
+                + "".join(f'\t<expression name="{n}">{x}</expression>\n' for n, x in row_expressions().items()) +
                 "\t<!-- Full-screen video: stop the home rows until Home opens again (it then reloads them in waves). -->\n"
                 f'\t<include name="TraktRowsPause">\n{pause_xml}\t</include>\n'
                 f"{variables}</includes>\n")
+    write_timers()
     print("Home.xml written:", len(ROWS), "rows")
 
 

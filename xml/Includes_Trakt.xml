@@ -124,7 +124,7 @@
 					<left>60</left>
 					<top>80</top>
 					<width>1100</width>
-					<height>70</height>
+					<height>88</height>
 					<font>t_body</font>
 					<textcolor>text_mid</textcolor>
 					<label>$PARAM[text]</label>

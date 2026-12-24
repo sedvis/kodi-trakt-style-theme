@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <window>
 	<defaultcontrol>996</defaultcontrol>
+	<onload>ClearProperty(trakt_menu_button,home)</onload>
 	<include>Animation_DialogPopupOpenClose</include>
 	<coordinates>
 		<left>0</left>
@@ -59,6 +60,9 @@
 			<align>center</align>
 			<texturefocus colordiffuse="button_focus" border="12">lists/focus.png</texturefocus>
 			<texturenofocus />
+			<!-- Trakt Style: Home has no list for "Open <show>" to update, so the timer trakt_menu_page
+			     (Timers.xml) opens that page once this menu has closed. -->
+			<onclick condition="Window.IsActive(home)">SetProperty(trakt_menu_button,$INFO[System.CurrentControlId],home)</onclick>
 		</control>
 	</controls>
 </window>

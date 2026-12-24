@@ -99,13 +99,33 @@
 				<param name="onclick">ActivateWindow(AddonBrowser)</param>
 				<param name="visible">!$EXP[elementum_on]</param>
 			</include>
+			<include content="TraktHomeNotice">
+				<param name="id">5093</param>
+				<param name="title">Waiting for Elementum</param>
+				<param name="text">Elementum hasn't answered yet. It may still be starting or updating. Your rows will appear here on their own once it is ready.</param>
+				<param name="button">Try again now</param>
+				<param name="onclick">Skin.TimerStop(trakt_rows_retry)</param>
+				<param name="visible">$EXP[elementum_on] + $EXP[trakt_rows_active] + $EXP[trakt_rows_empty] + !String.IsEmpty(Window(home).Property(trakt_rows_waiting))</param>
+			</include>
+			<!-- Holds the focus while no row has loaded yet (see WAITING_PROP in tools/build_home.py). -->
+			<control type="button" id="5094">
+				<top>-6</top>
+				<width>1</width>
+				<height>0</height>
+				<label></label>
+				<texturefocus />
+				<texturenofocus />
+				<onleft>9000</onleft>
+				<onright>noop</onright>
+				<visible>$EXP[trakt_rows_empty] + ![$EXP[elementum_on] + $EXP[trakt_rows_active] + $EXP[trakt_rows_empty] + !String.IsEmpty(Window(home).Property(trakt_rows_waiting))]</visible>
+			</control>
 					<include content="TraktLandscapeRow">
 						<param name="list_id">5101</param>
 						<param name="label">Continue Watching</param>
 						<param name="path">$VAR[TraktRowPath_5101]</param>
 						<param name="visible">$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
 						<param name="open_info">false</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]</param>
 					</include>
 					<include content="TraktLandscapeRow">
 						<param name="list_id">5102</param>
@@ -114,42 +134,42 @@
 						<param name="visible">$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
 						<param name="pill_right">$INFO[ListItem.Premiered]</param>
 						<param name="pill_right_visible">true</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5103</param>
 						<param name="label">Watchlist · Movies</param>
 						<param name="path">$VAR[TraktRowPath_5103]</param>
 						<param name="visible">$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5104</param>
 						<param name="label">Watchlist · Shows</param>
 						<param name="path">$VAR[TraktRowPath_5104]</param>
 						<param name="visible">$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5105</param>
 						<param name="label">Recommended Movies</param>
 						<param name="path">$VAR[TraktRowPath_5105]</param>
 						<param name="visible">$EXP[home_mode_media] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5106</param>
 						<param name="label">Trending Movies</param>
 						<param name="path">$VAR[TraktRowPath_5106]</param>
 						<param name="visible">$EXP[home_mode_media] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5107</param>
 						<param name="label">Trending Shows</param>
 						<param name="path">$VAR[TraktRowPath_5107]</param>
 						<param name="visible">$EXP[home_mode_media] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_media))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5108</param>
@@ -169,7 +189,7 @@
 						<param name="path">$VAR[TraktRowPath_5201]</param>
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
 						<param name="open_info">false</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktLandscapeRow">
 						<param name="list_id">5202</param>
@@ -178,42 +198,42 @@
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
 						<param name="pill_right">$INFO[ListItem.Premiered]</param>
 						<param name="pill_right_visible">true</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5203</param>
 						<param name="label">Trending</param>
 						<param name="path">$VAR[TraktRowPath_5203]</param>
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5204</param>
 						<param name="label">Popular</param>
 						<param name="path">$VAR[TraktRowPath_5204]</param>
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5205</param>
 						<param name="label">Anticipated</param>
 						<param name="path">$VAR[TraktRowPath_5205]</param>
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]]]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5206</param>
 						<param name="label">Recommended</param>
 						<param name="path">$VAR[TraktRowPath_5206]</param>
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5207</param>
 						<param name="label">Watchlist</param>
 						<param name="path">$VAR[TraktRowPath_5207]</param>
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktLandscapeRow">
 						<param name="list_id">5208</param>
@@ -222,7 +242,7 @@
 						<param name="visible">$EXP[home_mode_shows] + $EXP[elementum_on]</param>
 						<param name="pill_right">$INFO[ListItem.Premiered]</param>
 						<param name="pill_right_visible">true</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]]]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_shows))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5209</param>
@@ -235,49 +255,49 @@
 						<param name="label">Trending</param>
 						<param name="path">$VAR[TraktRowPath_5301]</param>
 						<param name="visible">$EXP[home_mode_movies] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]</param>
 					</include>
 					<include content="TraktLandscapeRow">
 						<param name="list_id">5302</param>
 						<param name="label">Box Office</param>
 						<param name="path">$VAR[TraktRowPath_5302]</param>
 						<param name="visible">$EXP[home_mode_movies] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5303</param>
 						<param name="label">Anticipated</param>
 						<param name="path">$VAR[TraktRowPath_5303]</param>
 						<param name="visible">$EXP[home_mode_movies] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),1) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5304</param>
 						<param name="label">Popular</param>
 						<param name="path">$VAR[TraktRowPath_5304]</param>
 						<param name="visible">$EXP[home_mode_movies] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5305</param>
 						<param name="label">Recommended</param>
 						<param name="path">$VAR[TraktRowPath_5305]</param>
 						<param name="visible">$EXP[home_mode_movies] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5306</param>
 						<param name="label">Watchlist</param>
 						<param name="path">$VAR[TraktRowPath_5306]</param>
 						<param name="visible">$EXP[home_mode_movies] + $EXP[elementum_on] + $EXP[trakt_signed_in]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2) | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5307</param>
 						<param name="label">Top Rated</param>
 						<param name="path">$VAR[TraktRowPath_5307]</param>
 						<param name="visible">$EXP[home_mode_movies] + $EXP[elementum_on]</param>
-						<param name="waiting">![$EXP[trakt_rows_active] + [[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]]]</param>
+						<param name="waiting">![$EXP[trakt_rows_active] + [[[$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3)] | [!$EXP[trakt_signed_in] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),2)]] | !String.IsEmpty(Window(home).Property(trakt_rows_loaded_movies))]]</param>
 					</include>
 					<include content="TraktPosterRow">
 						<param name="list_id">5308</param>
@@ -319,6 +339,9 @@
 					<onclick>Skin.SetString(home_mode,media)</onclick>
 					<!-- Rows of the new tab are hidden and so never re-read their (now non-empty) content
 					     path; keep them shown while their waves start (see the Rows notes in Includes_Trakt.xml). -->
+					<onclick condition="$EXP[home_mode_shows] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) + !$EXP[trakt_rows_empty]">SetProperty(trakt_rows_loaded_shows,1,home)</onclick>
+					<onclick condition="$EXP[home_mode_movies] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) + !$EXP[trakt_rows_empty]">SetProperty(trakt_rows_loaded_movies,1,home)</onclick>
+					<onclick condition="!$EXP[home_mode_media]">ClearProperty(trakt_rows_waiting,home)</onclick>
 					<onclick condition="!$EXP[home_mode_media]">SetProperty(trakt_rows_kick,1,home)</onclick>
 					<onclick condition="!$EXP[home_mode_media]">AlarmClock(trakt_rows_wave2,SetProperty(trakt_rows_wave,2,home),00:02,silent)</onclick>
 					<onclick condition="!$EXP[home_mode_media]">AlarmClock(trakt_rows_wave3,SetProperty(trakt_rows_wave,3,home),00:04,silent)</onclick>
@@ -380,6 +403,9 @@
 					<onclick>Skin.SetString(home_mode,shows)</onclick>
 					<!-- Rows of the new tab are hidden and so never re-read their (now non-empty) content
 					     path; keep them shown while their waves start (see the Rows notes in Includes_Trakt.xml). -->
+					<onclick condition="$EXP[home_mode_media] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) + !$EXP[trakt_rows_empty]">SetProperty(trakt_rows_loaded_media,1,home)</onclick>
+					<onclick condition="$EXP[home_mode_movies] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) + !$EXP[trakt_rows_empty]">SetProperty(trakt_rows_loaded_movies,1,home)</onclick>
+					<onclick condition="!$EXP[home_mode_shows]">ClearProperty(trakt_rows_waiting,home)</onclick>
 					<onclick condition="!$EXP[home_mode_shows]">SetProperty(trakt_rows_kick,1,home)</onclick>
 					<onclick condition="!$EXP[home_mode_shows]">AlarmClock(trakt_rows_wave2,SetProperty(trakt_rows_wave,2,home),00:02,silent)</onclick>
 					<onclick condition="!$EXP[home_mode_shows]">AlarmClock(trakt_rows_wave3,SetProperty(trakt_rows_wave,3,home),00:04,silent)</onclick>
@@ -441,6 +467,9 @@
 					<onclick>Skin.SetString(home_mode,movies)</onclick>
 					<!-- Rows of the new tab are hidden and so never re-read their (now non-empty) content
 					     path; keep them shown while their waves start (see the Rows notes in Includes_Trakt.xml). -->
+					<onclick condition="$EXP[home_mode_media] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) + !$EXP[trakt_rows_empty]">SetProperty(trakt_rows_loaded_media,1,home)</onclick>
+					<onclick condition="$EXP[home_mode_shows] + Integer.IsGreaterOrEqual(Window(home).Property(trakt_rows_wave),3) + !$EXP[trakt_rows_empty]">SetProperty(trakt_rows_loaded_shows,1,home)</onclick>
+					<onclick condition="!$EXP[home_mode_movies]">ClearProperty(trakt_rows_waiting,home)</onclick>
 					<onclick condition="!$EXP[home_mode_movies]">SetProperty(trakt_rows_kick,1,home)</onclick>
 					<onclick condition="!$EXP[home_mode_movies]">AlarmClock(trakt_rows_wave2,SetProperty(trakt_rows_wave,2,home),00:02,silent)</onclick>
 					<onclick condition="!$EXP[home_mode_movies]">AlarmClock(trakt_rows_wave3,SetProperty(trakt_rows_wave,3,home),00:04,silent)</onclick>
